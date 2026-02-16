@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>💝 Atrapa Corazones - San Valentín</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+            overflow: hidden;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+            animation: gradientShift 10s ease infinite;
+        }
+
+        @keyframes gradientShift {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            z-index: 10;
+        }
+
+        #score {
+            font-size: 48px;
+            color: #fff;
+            text-shadow: 0 0 20px rgba(255, 105, 180, 0.8),
+                         0 0 40px rgba(255, 105, 180, 0.5);
+            font-weight: bold;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        #lives {
+            font-size: 32px;
+            color: #fff;
+            margin-top: 10px;
+            text-shadow: 0 0 10px rgba(255, 0, 0, 0.8);
+        }
+
+        #start-screen, #game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            z-index: 20;
+        }
+
+        h1 {
+            font-size: 64px;
+            color: #ff69b4;
+            text-shadow: 0 0 30px rgba(255, 105, 180, 1),
+                         0 0 60px rgba(255, 105, 180, 0.8);
+            margin-bottom: 20px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        .subtitle {
+            font-size: 24px;
+            color: #ffd1dc;
+            margin-bottom: 30px;
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+        }
+
+        button {
+            padding: 20px 50px;
+            font-size: 28px;
+            background: linear-gradient(135deg, #ff6b9d 0%, #c06c84 100%);
+            border: none;
+            border-radius: 50px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 10px 30px rgba(255, 105, 180, 0.5);
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        button:hover {
+            transform: scale(1.1) rotate(-2deg);
+            box-shadow: 0 15px 40px rgba(255, 105, 180, 0.8);
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        .instructions {
+            color: #fff;
+            font-size: 18px;
+            margin-top: 20px;
+            text-align: center;
+            line-height: 1.6;
+        }
+
+        #final-score {
+            font-size: 48px;
+            color: #ffd700;
+            margin: 20px 0;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.8);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        #combo {
+            position: absolute;
+            top: 100px;
+            right: 30px;
+            font-size: 36px;
+            color: #ffd700;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 1);
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        #combo.show {
+            opacity: 1;
+            animation: comboShake 0.5s ease;
+        }
+
+        @keyframes comboShake {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-5deg); }
+            75% { transform: rotate(5deg); }
+        }
+
+        .particle {
+            position: absolute;
+            pointer-events: none;
+            animation: particleFade 1s ease-out forwards;
+        }
+
+        @keyframes particleFade {
+            to {
+                opacity: 0;
+                transform: translateY(-100px) scale(0);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="canvas"></canvas>
+        
+        <div id="ui">
+            <div id="score">❤️ 0</div>
+            <div id="lives">💗💗💗</div>
+        </div>
+
+        <div id="combo">COMBO x<span id="combo-count">0</span> 🔥</div>
+
+        <div id="start-screen">
+            <h1>💝 Atrapa Corazones 💝</h1>
+            <div class="subtitle">¡Juego Especial de San Valentín!</div>
+            <button id="start-btn">¡Comenzar!</button>
+            <div class="instructions">
+                🎮 Usa el MOUSE o TOCA la pantalla para mover la canasta<br>
+                ❤️ Atrapa corazones rojos: +10 puntos<br>
+                💛 Corazones dorados: +50 puntos y COMBO!<br>
+                💔 ¡Evita los corazones rotos!<br>
+                ⭐ ¡Haz combos para multiplicar tu puntuación!
+            </div>
+        </div>
+
+        <div id="game-over-screen" class="hidden">
+            <h1>💕 Fin del Juego 💕</h1>
+            <div id="final-score">Tu Puntuación: 0</div>
+            <button id="restart-btn">Jugar de Nuevo</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        // Game state
+        let score = 0;
+        let lives = 3;
+        let gameRunning = false;
+        let combo = 0;
+        let comboTimer = null;
+
+        // Player (basket)
+        const player = {
+            x: canvas.width / 2,
+            y: canvas.height - 100,
+            width: 120,
+            height: 80,
+            speed: 8
+        };
+
+        // Hearts array
+        let hearts = [];
+        let particles = [];
+
+        // Heart types
+        const heartTypes = {
+            normal: { emoji: '❤️', points: 10, speed: 2, chance: 0.7, color: '#ff0000' },
+            golden: { emoji: '💛', points: 50, speed: 3, chance: 0.15, color: '#ffd700' },
+            broken: { emoji: '💔', points: -20, speed: 2.5, chance: 0.15, color: '#808080' }
+        };
+
+        // Mouse/Touch control
+        let mouseX = canvas.width / 2;
+
+        canvas.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            mouseX = e.touches[0].clientX;
+        });
+
+        // Start game
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('restart-btn').addEventListener('click', () => {
+            document.getElementById('game-over-screen').classList.add('hidden');
+            startGame();
+        });
+
+        function startGame() {
+            document.getElementById('start-screen').classList.add('hidden');
+            score = 0;
+            lives = 3;
+            combo = 0;
+            hearts = [];
+            particles = [];
+            gameRunning = true;
+            updateUI();
+            gameLoop();
+            spawnHearts();
+        }
+
+        function spawnHearts() {
+            if (!gameRunning) return;
+
+            const rand = Math.random();
+            let type;
+            
+            if (rand < heartTypes.normal.chance) {
+                type = 'normal';
+            } else if (rand < heartTypes.normal.chance + heartTypes.golden.chance) {
+                type = 'golden';
+            } else {
+                type = 'broken';
+            }
+
+            const heartData = heartTypes[type];
+            
+            hearts.push({
+                x: Math.random() * (canvas.width - 50),
+                y: -50,
+                type: type,
+                emoji: heartData.emoji,
+                points: heartData.points,
+                speed: heartData.speed + Math.random() * 1,
+                rotation: Math.random() * Math.PI * 2,
+                rotationSpeed: (Math.random() - 0.5) * 0.1,
+                scale: 1 + Math.random() * 0.5,
+                color: heartData.color
+            });
+
+            setTimeout(spawnHearts, 800 - Math.min(score / 10, 500));
+        }
+
+        function updateUI() {
+            document.getElementById('score').textContent = `❤️ ${score}`;
+            document.getElementById('lives').textContent = '💗'.repeat(lives);
+            
+            if (combo > 1) {
+                document.getElementById('combo-count').textContent = combo;
+                document.getElementById('combo').classList.add('show');
+            } else {
+                document.getElementById('combo').classList.remove('show');
+            }
+        }
+
+        function updateCombo(isGolden) {
+            if (isGolden) {
+                combo++;
+                clearTimeout(comboTimer);
+                comboTimer = setTimeout(() => {
+                    combo = 0;
+                    updateUI();
+                }, 3000);
+            } else if (combo > 0) {
+                // Maintain combo on normal hearts
+                clearTimeout(comboTimer);
+                comboTimer = setTimeout(() => {
+                    combo = 0;
+                    updateUI();
+                }, 3000);
+            }
+        }
+
+        function createParticles(x, y, color, count = 20) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: (Math.random() - 0.5) * 10,
+                    size: Math.random() * 10 + 5,
+                    color: color,
+                    life: 1,
+                    decay: 0.02
+                });
+            }
+        }
+
+        function drawPlayer() {
+            // Draw basket
+            ctx.save();
+            ctx.translate(player.x, player.y);
+            
+            // Basket body
+            ctx.fillStyle = '#8b4513';
+            ctx.beginPath();
+            ctx.moveTo(-player.width/2, 0);
+            ctx.lineTo(-player.width/2 + 10, player.height);
+            ctx.lineTo(player.width/2 - 10, player.height);
+            ctx.lineTo(player.width/2, 0);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Weave pattern
+            ctx.strokeStyle = '#654321';
+            ctx.lineWidth = 3;
+            for (let i = -player.width/2; i < player.width/2; i += 10) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i + 10, player.height);
+                ctx.stroke();
+            }
+            
+            // Handle
+            ctx.strokeStyle = '#8b4513';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.arc(0, -20, 40, 0, Math.PI, true);
+            ctx.stroke();
+            
+            ctx.restore();
+        }
+
+        function drawHearts() {
+            hearts.forEach(heart => {
+                ctx.save();
+                ctx.translate(heart.x + 25, heart.y + 25);
+                ctx.rotate(heart.rotation);
+                ctx.scale(heart.scale, heart.scale);
+                
+                // Glow effect
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = heart.color;
+                
+                ctx.font = '50px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(heart.emoji, 0, 0);
+                
+                ctx.restore();
+            });
+        }
+
+        function drawParticles() {
+            particles.forEach((particle, index) => {
+                ctx.save();
+                ctx.globalAlpha = particle.life;
+                ctx.fillStyle = particle.color;
+                ctx.beginPath();
+                ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+                
+                particle.x += particle.vx;
+                particle.y += particle.vy;
+                particle.life -= particle.decay;
+                
+                if (particle.life <= 0) {
+                    particles.splice(index, 1);
+                }
+            });
+        }
+
+        function checkCollisions() {
+            hearts.forEach((heart, index) => {
+                const heartCenterX = heart.x + 25;
+                const heartCenterY = heart.y + 25;
+                
+                if (heartCenterX > player.x - player.width/2 &&
+                    heartCenterX < player.x + player.width/2 &&
+                    heartCenterY > player.y &&
+                    heartCenterY < player.y + player.height) {
+                    
+                    // Collision!
+                    if (heart.type === 'broken') {
+                        lives--;
+                        createParticles(heartCenterX, heartCenterY, '#808080', 30);
+                        if (lives <= 0) {
+                            gameOver();
+                        }
+                    } else {
+                        let points = heart.points;
+                        if (heart.type === 'golden') {
+                            updateCombo(true);
+                            points *= combo;
+                        } else {
+                            updateCombo(false);
+                        }
+                        score += points;
+                        createParticles(heartCenterX, heartCenterY, heart.color, 25);
+                    }
+                    
+                    hearts.splice(index, 1);
+                    updateUI();
+                }
+            });
+        }
+
+        function gameLoop() {
+            if (!gameRunning) return;
+            
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw gradient background effect
+            const gradient = ctx.createRadialGradient(
+                canvas.width/2, canvas.height/2, 0,
+                canvas.width/2, canvas.height/2, canvas.width
+            );
+            gradient.addColorStop(0, 'rgba(255, 182, 193, 0.1)');
+            gradient.addColorStop(1, 'rgba(147, 112, 219, 0.1)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Update player position
+            player.x += (mouseX - player.x) * 0.15;
+            player.x = Math.max(player.width/2, Math.min(canvas.width - player.width/2, player.x));
+            
+            // Update hearts
+            hearts.forEach((heart, index) => {
+                heart.y += heart.speed;
+                heart.rotation += heart.rotationSpeed;
+                
+                if (heart.y > canvas.height + 50) {
+                    hearts.splice(index, 1);
+                    if (heart.type !== 'broken') {
+                        lives--;
+                        if (lives <= 0) {
+                            gameOver();
+                        }
+                        updateUI();
+                    }
+                }
+            });
+            
+            checkCollisions();
+            drawParticles();
+            drawHearts();
+            drawPlayer();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            document.getElementById('final-score').textContent = `Tu Puntuación: ${score}`;
+            document.getElementById('game-over-screen').classList.remove('hidden');
+        }
+
+        // Resize handler
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            player.y = canvas.height - 100;
+        });
+
+        // Floating hearts in background
+        function createBackgroundHearts() {
+            const bgCanvas = document.createElement('canvas');
+            bgCanvas.style.position = 'absolute';
+            bgCanvas.style.top = '0';
+            bgCanvas.style.left = '0';
+            bgCanvas.style.pointerEvents = 'none';
+            bgCanvas.style.opacity = '0.2';
+            bgCanvas.width = window.innerWidth;
+            bgCanvas.height = window.innerHeight;
+            document.getElementById('game-container').insertBefore(bgCanvas, canvas);
+            
+            const bgCtx = bgCanvas.getContext('2d');
+            const bgHearts = [];
+            
+            for (let i = 0; i < 20; i++) {
+                bgHearts.push({
+                    x: Math.random() * bgCanvas.width,
+                    y: Math.random() * bgCanvas.height,
+                    size: Math.random() * 30 + 10,
+                    speed: Math.random() * 0.5 + 0.2,
+                    emoji: ['❤️', '💕', '💗', '💖'][Math.floor(Math.random() * 4)]
+                });
+            }
+            
+            function animateBgHearts() {
+                bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+                
+                bgHearts.forEach(heart => {
+                    bgCtx.font = `${heart.size}px Arial`;
+                    bgCtx.fillText(heart.emoji, heart.x, heart.y);
+                    
+                    heart.y -= heart.speed;
+                    if (heart.y < -50) {
+                        heart.y = bgCanvas.height + 50;
+                        heart.x = Math.random() * bgCanvas.width;
+                    }
+                });
+                
+                requestAnimationFrame(animateBgHearts);
+            }
+            
+            animateBgHearts();
+        }
+        
+        createBackgroundHearts();
+    </script>
+</body>
+</html>
